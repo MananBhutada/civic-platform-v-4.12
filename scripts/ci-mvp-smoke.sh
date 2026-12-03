@@ -51,7 +51,7 @@ COMPLAINT_ID="$(echo "$COMPLAINT_RESPONSE" | jq -er '.complaint.id')"
 
 echo "==> Workflow E: promote smoke user to admin, open dashboard and update complaint"
 docker compose exec -T postgres psql -U postgres -d civic_platform -c "UPDATE users SET role='admin' WHERE email = '$EMAIL';" >/dev/null
-curl --fail --silent --show-error -H "Authorization: Bearer $TOKEN" "$API_URL/admin/dashboard" | jq -e 'type == "object"' >/dev/null
+curl --fail --silent --show-error -H "Authorization: Bearer $TOKEN" "$API_URL/admin/dashboard?city_id=1&ward_id=1" | jq -e 'type == "object"' >/dev/null
 STATUS_PAYLOAD=$(jq -n --arg remarks "Verified by automated MVP integration smoke test ${RUN_ID}" '{status:"verified",remarks:$remarks}')
 curl --fail --silent --show-error -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "$STATUS_PAYLOAD" "$API_URL/complaints/$COMPLAINT_ID/status" | jq -e '.complaint.status == "verified"' >/dev/null
 
