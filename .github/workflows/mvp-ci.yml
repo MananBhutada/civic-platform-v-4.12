@@ -22,7 +22,24 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
         working-directory: backend
+      - run: npm audit --audit-level=low
+        working-directory: backend
       - run: npm test
+        working-directory: backend
+
+  backend-production-dependencies:
+    name: Backend production dependency install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --omit=dev
+        working-directory: backend
+      - run: node -e "require('express'); require('multer'); require('nodemailer'); require('sharp'); console.log('Production dependencies load successfully')"
         working-directory: backend
 
   frontend-build:
