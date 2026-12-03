@@ -41,7 +41,7 @@ router.get('/auth/google',
 );
 router.get('/auth/google/callback',
   passport.authenticate('google', { session: false, failureRedirect: '/api/auth/google/failed' }),
-  auth.googleCallbackJSON
+  auth.googleCallback
 );
 router.get('/auth/google/failed', (_req, res) => {
   res.status(401).json({ error: 'Google authentication failed' });
