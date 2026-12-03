@@ -40,14 +40,14 @@ civic-platform/
   Recharts analytics, Socket.IO live updates, toast notifications. See
   `frontend/README.md` for the full feature list.
 
-Everything above works independently — the road-authority flow doesn't
-require ML/Redis/Cloudinary to be up, and vice versa. See `MVP_SETUP.md` §7
-for the specific degradation guarantees.
+These are implemented code paths, not a claim that every integration is live in every deployment. Email, Google OAuth, Cloudinary, PostgreSQL/PostGIS, Redis, ward boundary data, and the optional trained ML checkpoint require valid local/deployment configuration. The current Docker profile intentionally uses the explicitly labelled demo image heuristic unless trained dependencies and weights are supplied.
 
 ## Quick start — Docker Compose (recommended)
 
 ```bash
-docker compose up -d
+cp .env.example .env
+# Edit .env and replace JWT_SECRET with a long random value.
+docker compose up --build -d
 ```
 
 This builds and starts, in order: `postgres` → `migrate` (applies the full
@@ -60,12 +60,7 @@ schema, one-shot) → `redis` / `ml-service` → `backend` / `sla-worker` →
 - Swagger docs: http://localhost:5000/api-docs
 - ML service: http://localhost:8000
 
-Email defaults to `EMAIL_MODE=console` — emails print to
-`docker compose logs backend` instead of requiring real SMTP credentials.
-To see the road-authority feature actually resolve to `NHAI`/email
-addresses, set `NHAI_EMAIL` / `DEFAULT_MUNICIPAL_EMAIL` in the `backend`
-service's environment block in `docker-compose.yml` (or an `.env` file)
-before starting.
+Email defaults to `EMAIL_MODE=console` for a local demo; OTPs and notifications print in `docker compose logs -f backend` and are not delivered to an inbox. For real delivery, set `EMAIL_MODE=smtp` plus `EMAIL_USER`, `EMAIL_PASS`, and SMTP settings, or use the already-supported `brevo` / `resend` modes with their API credentials and verified sender. Configure Google OAuth credentials and the exact callback URL `http://localhost:5000/api/auth/google/callback` in the Google Cloud Console when testing locally. Set `NHAI_EMAIL` / `DEFAULT_MUNICIPAL_EMAIL` only when you have verified authority contacts.
 
 **Re-running `docker compose up`** on an existing setup is safe — `migrate`
 re-applies cleanly (every migration is idempotent) and the other services
@@ -92,23 +87,22 @@ straight to the migrations).
 
 ### 2. Backend
 
+Create `backend/.env` with at least `DATABASE_URL`, `JWT_SECRET`, and `EMAIL_MODE=console` for local testing. Add Google OAuth, Cloudinary, Redis, and SMTP/Brevo/Resend variables only when those integrations are configured. Then run:
+
 ```bash
 cd backend
-cp .env.example .env      # fill in DATABASE_URL at minimum; everything
-                           # else has a documented default or degrades
-                           # gracefully if left blank — see the comments
-                           # in .env.example
 npm install
+npm run db:migrate
 npm run dev                # http://localhost:5000
 ```
 
-### 3. ML service (optional — the core complaint/routing flow works without it)
+### 3. ML service (needed for photo verification; text-only complaint submission has a separate backend path)
 
 ```bash
 cd ml-service
 python -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env
+# Optional real inference only: install requirements-trained.txt and provide a fine-tuned checkpoint.
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -116,7 +110,7 @@ uvicorn app.main:app --reload --port 8000
 
 ```bash
 cd frontend
-cp .env.example .env       # points at http://localhost:5000/api by default
+# Optional .env: VITE_API_URL=http://localhost:5000/api
 npm install
 npm run dev                 # http://localhost:3000
 ```
@@ -128,8 +122,7 @@ cd backend
 npm test
 ```
 
-Runs three suites (`complaint.test.js`, `geoRouting.test.js`,
-`roadAuthority.test.js`) — 24 tests, all mocked (no live DB/network needed).
+Run the repository's current Jest suites with `npm test` from `backend/`. The ML service has its own pytest suite: `cd ml-service && pip install -r requirements.txt pytest && pytest -q`. These automated tests do not replace the full browser + live provider integration checks listed below.
 
 ## Demonstrating the road-authority routing flow
 
@@ -144,6 +137,14 @@ response shape and how to seed a demo NHAI mapping. Short version:
    (`ROUTED` / `AUTHORITY_EMAIL_NOT_CONFIGURED` / `AUTHORITY_NOT_RESOLVED`).
 4. With `EMAIL_MODE=console`, watch the backend logs — the full authority
    email (subject, recipient, body) prints there.
+
+## Verification status and known limitations
+
+- `ML_MODE=demo` uses deterministic image colour/texture heuristics. It is not a trained classifier and must not be described as trained ML.
+- Real EfficientNet inference requires `pip install -r ml-service/requirements-trained.txt` (or the equivalent in the ML image), a compatible fine-tuned `efficientnet_b0.pth` checkpoint, and `ML_MODE=trained`. No checkpoint is committed in this repository.
+- When image-analysis is unavailable, the updated image submission path saves the uploaded image and queues it for manual review without inventing a classification or trust score. This still depends on Cloudinary and the database being available.
+- Docker Compose uses local-development defaults. Change the JWT secret before running, and supply real provider credentials for email, OAuth, and image storage.
+- The current frontend route set has citizen and admin/department dashboards; the officer dashboard routes are not registered in this version. Do not treat officer UI workflows as verified.
 
 ## Notes on what's been verified
 
