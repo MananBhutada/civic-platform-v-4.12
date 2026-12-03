@@ -92,6 +92,7 @@ jobs:
           curl --fail http://localhost:8000/health
           curl --fail http://localhost:5173/
           docker compose exec -T postgres psql -U postgres -d civic_platform -c "SELECT PostGIS_Version();"
+          bash scripts/ci-mvp-smoke.sh
       - name: Stop stack and remove test database volume
         if: always()
         run: docker compose down -v
