@@ -296,11 +296,13 @@ const cleanupExpiredBlacklist = async () => {
 const googleCallback = (req, res) => {
   try {
     const token = signToken(req.user.id);
-    const redirectUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-    res.redirect(`${redirectUrl}/oauth-success?token=${token}`);
+    const redirectUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    // Put the JWT in the URL fragment: fragments are not sent in HTTP requests
+    // and therefore do not appear in proxy/server access logs or Referer headers.
+    res.redirect(`${redirectUrl}/oauth-success#token=${encodeURIComponent(token)}`);
   } catch (err) {
     console.error(err);
-    res.redirect(`${process.env.FRONTEND_URL || 'http://localhost:3000'}/oauth-error`);
+    res.redirect(`${process.env.FRONTEND_URL || 'http://localhost:5173'}/login?oauth=failed`);
   }
 };
 
