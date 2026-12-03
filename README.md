@@ -46,7 +46,9 @@ These are implemented code paths, not a claim that every integration is live in 
 
 ```bash
 cp .env.example .env
-# Edit .env and replace JWT_SECRET with a long random value.
+# Generate a secret with: openssl rand -hex 32
+# Paste that value into JWT_SECRET in .env, then validate and start.
+docker compose config -q
 docker compose up --build -d
 ```
 
@@ -141,16 +143,16 @@ response shape and how to seed a demo NHAI mapping. Short version:
 ## Verification status and known limitations
 
 - `ML_MODE=demo` uses deterministic image colour/texture heuristics. It is not a trained classifier and must not be described as trained ML.
-- Real EfficientNet inference requires `pip install -r ml-service/requirements-trained.txt` (or set `INSTALL_TRAINED_ML=true` for the Compose build, set `ML_MODE=trained`, set a truthful `MODEL_VERSION`, and place the checkpoint at `ml-service/models/efficientnet_b0.pth`), a compatible fine-tuned `efficientnet_b0.pth` checkpoint, and `ML_MODE=trained`. No checkpoint is committed in this repository.
+- Real EfficientNet inference requires `pip install -r requirements-trained.txt` in a manual environment, or `INSTALL_TRAINED_ML=true` for the Compose build. Also set `ML_MODE=trained`, set a truthful `MODEL_VERSION`, and place a compatible fine-tuned checkpoint at `ml-service/models/efficientnet_b0.pth`. No checkpoint is committed in this repository.
 - When image-analysis is unavailable, the updated image submission path saves the uploaded image and queues it for manual review without inventing a classification or trust score. This still depends on Cloudinary and the database being available.
 - Docker Compose uses local-development defaults. Change the JWT secret before running, and supply real provider credentials for email, OAuth, and image storage.
 - The current frontend route set has citizen and admin/department dashboards; the officer dashboard routes are not registered in this version. Do not treat officer UI workflows as verified.
 
 ## Notes on what's been verified
 
-The road-authority routing code (`backend/src/services/roadAuthorityService.js`,
+Prior repository notes record that the road-authority routing code (`backend/src/services/roadAuthorityService.js`,
 `geocodingService.js`, `emailService.js`, and the `complaintsController.js`
-integration) has been run — not just unit-tested — against a real
+integration) was run — not just unit-tested — against a real
 PostgreSQL + PostGIS instance: migrations applied cleanly, a real citizen
 registered and filed a real complaint through a real running server, and
 all classification paths (explicit NHAI mapping, municipal fallback, the
@@ -193,8 +195,3 @@ docker compose down -v
   degrades gracefully without it.
 - **Database**: Supabase or Render PostgreSQL (PostGIS enabled).
 - **Images**: Cloudinary (free tier) — optional, only needed for photo uploads.
-
-
-
----------------------------------------------------------------------------------------------------------------------------------------------------------------
-Multiple unit test done. Initially set of 82 tests were performed!
