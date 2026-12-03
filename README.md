@@ -122,7 +122,7 @@ cd backend
 npm test
 ```
 
-Run the repository's current Jest suites with `npm test` from `backend/`. The backend lockfile audit is enforced in CI with `npm audit --audit-level=low`. The ML service has its own pytest suite: `cd ml-service && pip install -r requirements.txt pytest && pytest -q`. GitHub Actions also builds all Docker images, starts the Compose stack, checks backend/ML/frontend health, and verifies PostGIS. Real browser flows and external-provider delivery still require configured credentials.
+Run the repository's current Jest suites with `npm test` from `backend/`. The backend lockfile audit is enforced in CI with `npm audit --audit-level=low`. The ML service has its own pytest suite: `cd ml-service && pip install -r requirements.txt pytest && pytest -q`. GitHub Actions also builds all Docker images, starts the Compose stack, checks backend/ML/frontend health, verifies PostGIS, and runs `scripts/ci-mvp-smoke.sh` against the live stack. That smoke script creates a disposable test citizen and complaint, exercises register OTP → login OTP → text-only complaint → admin dashboard/status update → citizen readback → logout. It writes test records to the database, so run it only against a disposable/test database. Google OAuth and photo upload still require real provider credentials and are not covered by the local smoke script.
 
 ## Demonstrating the road-authority routing flow
 
