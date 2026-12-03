@@ -4,12 +4,24 @@ const db = require('../db');
 const getDashboard = async (req, res) => {
   const { city_id, ward_id } = req.query;
   const conditions = [];
+  const qualifiedConditions = [];
   const values = [];
   let idx = 1;
 
-  if (city_id) { conditions.push(`city_id = $${idx++}`); values.push(city_id); }
-  if (ward_id) { conditions.push(`ward_id = $${idx++}`); values.push(ward_id); }
+  if (city_id) {
+    conditions.push(`city_id = ${idx}`);
+    qualifiedConditions.push(`c.city_id = ${idx}`);
+    values.push(city_id);
+    idx++;
+  }
+  if (ward_id) {
+    conditions.push(`ward_id = ${idx}`);
+    qualifiedConditions.push(`c.ward_id = ${idx}`);
+    values.push(ward_id);
+    idx++;
+  }
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+  const qualifiedWhere = qualifiedConditions.length ? `WHERE ${qualifiedConditions.join(' AND ')}` : '';
 
   try {
     // Totals by status
@@ -34,7 +46,7 @@ const getDashboard = async (req, res) => {
               c.upvote_count, c.ward, c.created_at, u.name AS reporter
          FROM complaints c
          JOIN users u ON u.id = c.user_id
-        ${where ? where + ' AND' : 'WHERE'} c.status NOT IN ('resolved','rejected')
+        ${qualifiedWhere ? qualifiedWhere + ' AND' : 'WHERE'} c.status NOT IN ('resolved','rejected')
         ORDER BY c.priority_score DESC
         LIMIT 10`,
       values
@@ -45,7 +57,7 @@ const getDashboard = async (req, res) => {
       `SELECT ROUND(AVG(EXTRACT(EPOCH FROM (sh_resolved.created_at - c.created_at))/3600)::numeric, 1) AS avg_hours
          FROM complaints c
          JOIN status_history sh_resolved ON sh_resolved.complaint_id = c.id AND sh_resolved.status = 'resolved'
-        ${where}`,
+        ${qualifiedWhere}`,
       values
     );
 
