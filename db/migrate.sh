@@ -15,6 +15,15 @@
 # ============================================================
 set -euo pipefail
 
+# When invoked via `npm run db:migrate`, load backend/.env if the caller
+# has not already supplied DATABASE_URL in the process environment.
+if [ -z "${DATABASE_URL:-}" ] && [ -f "$(dirname "${BASH_SOURCE[0]}")/../backend/.env" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$(dirname "${BASH_SOURCE[0]}")/../backend/.env"
+  set +a
+fi
+
 if [ -z "${DATABASE_URL:-}" ]; then
   echo "ERROR: DATABASE_URL is not set." >&2
   exit 1
