@@ -1,0 +1,50 @@
+name: Finish moderate dependency advisories
+
+on:
+  push:
+    branches: ["mvp/stabilization"]
+    paths:
+      - ".github/workflows/finish-moderate-advisories.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: mvp/stabilization
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Patch development tooling and transitive glob dependencies
+        working-directory: backend
+        run: |
+          npm install --save-dev --save-exact nodemon@3.1.14
+          npm pkg set 'overrides.glob=14.0.7' 'overrides.minimatch=11.0.10'
+          npm install
+      - name: Run backend regression suite
+        working-directory: backend
+        run: npm test
+      - name: Generate audit report
+        working-directory: backend
+        run: |
+          npm audit --json > ../moderate-audit.json || true
+          node -e "const a=require('../moderate-audit.json'); console.log('Remaining vulnerabilities:', a.metadata?.vulnerabilities); for (const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(name, v.severity, JSON.stringify(v.fixAvailable));"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-final-audit
+          path: moderate-audit.json
+      - name: Commit dependency updates
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/package.json backend/package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "fix(deps): clear remaining moderate advisories [skip ci]"
+            git push origin HEAD:mvp/stabilization
+          fi
