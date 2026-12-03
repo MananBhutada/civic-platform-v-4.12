@@ -14,7 +14,14 @@
 -- ============================================================
 
 INSERT INTO road_authorities (authority_type, authority_name, email, city)
-VALUES
-  ('LOCAL_MUNICIPAL', 'NMC', NULL, NULL),
-  ('NHAI',             'National Highways Authority of India', NULL, NULL)
-ON CONFLICT (authority_type, city) DO NOTHING;
+SELECT v.authority_type, v.authority_name, v.email, v.city
+FROM (VALUES
+  ('LOCAL_MUNICIPAL', 'NMC', NULL::VARCHAR(150), NULL::VARCHAR(100)),
+  ('NHAI', 'National Highways Authority of India', NULL::VARCHAR(150), NULL::VARCHAR(100))
+) AS v(authority_type, authority_name, email, city)
+WHERE NOT EXISTS (
+  SELECT 1
+    FROM road_authorities existing
+   WHERE existing.authority_type = v.authority_type
+     AND existing.city IS NOT DISTINCT FROM v.city
+);
