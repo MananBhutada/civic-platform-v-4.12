@@ -9,11 +9,12 @@
 -- file gives the municipal fallback an actual name: NMC.
 --
 -- Run once:  psql civic_platform -f db/seed_road_authorities.sql
+-- Contact addresses are intentionally NULL until an operator supplies verified official addresses.
 -- Safe to re-run — ON CONFLICT skips rows that already exist.
 -- ============================================================
 
 INSERT INTO road_authorities (authority_type, authority_name, email, city)
 VALUES
-  ('LOCAL_MUNICIPAL', 'NMC', 'civicissuereportingplatform@gmail.com', NULL),
-  ('NHAI',             'National Highways Authority of India', 'aashikohad05@gmail.com', NULL)
+  ('LOCAL_MUNICIPAL', 'NMC', NULL, NULL),
+  ('NHAI',             'National Highways Authority of India', NULL, NULL)
 ON CONFLICT (authority_type, city) DO NOTHING;
