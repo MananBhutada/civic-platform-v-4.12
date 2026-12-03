@@ -74,6 +74,8 @@ def test_analyze_success_clear_photo_with_gps():
     assert response.status_code == 200
     body = response.json()
     assert body["status"] in ("approved", "review")
+    assert body["inference_mode"] in ("demo_fallback", "trained")
+    assert isinstance(body["model_version"], str) and body["model_version"]
     assert 0 <= body["trust_score"] <= 100
     assert isinstance(body["top3"], list) and len(body["top3"]) >= 1
     assert body["issue_type"] in (
@@ -115,3 +117,18 @@ def test_analyze_rejects_undersized_file():
     assert response.status_code == 200
     body = response.json()
     assert any("Invalid file" in r for r in body["rejection_reasons"])
+
+
+def test_health_exposes_active_model_configuration():
+    response = client.get("/health")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["model_mode"] in ("demo", "trained")
+    assert body["model_version"]
+    assert body["model_status"] in (
+        "demo_heuristic",
+        "trained_dependencies_missing",
+        "checkpoint_missing",
+        "trained_checkpoint_configured",
+    )
