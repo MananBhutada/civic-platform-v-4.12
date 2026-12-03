@@ -24,7 +24,8 @@ CLASSES = [
     "sewage", "illegal_dumping", "road_damage", "other",
 ]
 
-ML_MODE = os.getenv("ML_MODE", "demo")
+ML_MODE = os.getenv("ML_MODE", "demo").strip().lower()
+MODEL_VERSION = os.getenv("MODEL_VERSION", "efficientnet-b0-demo-heuristic-1.0.0" if ML_MODE != "trained" else "efficientnet-b0-custom")
 IMAGE_MODEL_PATH = os.getenv("IMAGE_MODEL_PATH", "./models/efficientnet_b0.pth")
 CONFIDENCE_REVIEW_THRESHOLD = float(os.getenv("MIN_IMAGE_CLASSIFICATION_CONFIDENCE", "0.70"))
 
@@ -134,4 +135,5 @@ def classify_image(img: Image.Image) -> dict:
     """Main entry point. Adds `needs_manual_review` when confidence is low."""
     result = _trained_inference(img) if ML_MODE == "trained" else _demo_inference(img)
     result["needs_manual_review"] = result["confidence"] < CONFIDENCE_REVIEW_THRESHOLD
+    result["model_version"] = MODEL_VERSION
     return result
