@@ -54,17 +54,21 @@ services:
   ml-service:
     build:
       context: ./ml-service
+      args:
+        INSTALL_TRAINED_ML: ${INSTALL_TRAINED_ML:-false}
     container_name: civic-ml-service
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/civic_platform
       ML_MODE: demo
       MODEL_PATH: ./models/pothole-vit
-      MODEL_VERSION: pothole-vit-mvp-1.0.0
+      MODEL_VERSION: civic-image-demo-heuristic-1.0.0
       IMAGE_MODEL_PATH: ./models/efficientnet_b0.pth
       MIN_IMAGE_CLASSIFICATION_CONFIDENCE: "0.70"
       MIN_VALID_CONFIDENCE: "0.60"
       BLUR_VARIANCE_THRESHOLD: "80"
+    volumes:
+      - ./ml-service/models:/app/models:ro
     ports:
       - "8000:8000"
     depends_on:
