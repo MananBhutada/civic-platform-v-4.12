@@ -26,6 +26,8 @@ CLASSES = [
 
 ML_MODE = os.getenv("ML_MODE", "demo").strip().lower()
 MODEL_VERSION = os.getenv("MODEL_VERSION", "efficientnet-b0-demo-heuristic-1.0.0" if ML_MODE != "trained" else "efficientnet-b0-custom")
+if ML_MODE not in {"demo", "trained"}:
+    raise RuntimeError("ML_MODE must be either demo or trained")
 IMAGE_MODEL_PATH = os.getenv("IMAGE_MODEL_PATH", "./models/efficientnet_b0.pth")
 CONFIDENCE_REVIEW_THRESHOLD = float(os.getenv("MIN_IMAGE_CLASSIFICATION_CONFIDENCE", "0.70"))
 
