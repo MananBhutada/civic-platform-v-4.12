@@ -41,6 +41,8 @@ class AnalyzeResponse(BaseModel):
     rejection_reasons: list[str]
     breakdown: dict
     top3: list
+    inference_mode: str
+    model_version: str
 
 
 def _estimate_severity(issue_type: Optional[str], confidence: float) -> str:
@@ -135,4 +137,6 @@ async def analyze(
         rejection_reasons=reasons,
         breakdown=trust["breakdown"],
         top3=classification["top3"],
+        inference_mode=classification["inference_mode"],
+        model_version=classification["model_version"],
     )
