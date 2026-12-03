@@ -73,6 +73,16 @@ const approveReviewItem = async (req, res) => {
     );
     const complaint = rows[0];
 
+    // Attach the previously queued image hash to its resulting complaint.
+    try {
+      await db.query(
+        'UPDATE image_hashes SET complaint_id=$1, review_queue_id=NULL WHERE review_queue_id=$2',
+        [complaint.id, item.id]
+      );
+    } catch (hashErr) {
+      console.warn('Review image hash association skipped:', hashErr.message);
+    }
+
     // Pothole → NMC/NHAI routing (Flaw #11 fix) — same as the
     // image-verified auto-approve path, so a pothole photo that
     // landed in manual review still reaches the right authority
@@ -120,6 +130,11 @@ const rejectReviewItem = async (req, res) => {
       [req.user.id, JSON.stringify(reason ? [reason] : []), req.params.id]
     );
     if (!rows.length) return res.status(404).json({ error: 'Review item not found or already actioned' });
+    try {
+      await db.query('DELETE FROM image_hashes WHERE review_queue_id=$1', [req.params.id]);
+    } catch (hashErr) {
+      console.warn('Rejected review image hash cleanup skipped:', hashErr.message);
+    }
     res.json({ message: 'Rejected', item: rows[0] });
   } catch (err) {
     console.error(err);
