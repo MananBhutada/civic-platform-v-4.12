@@ -60,9 +60,9 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-civic_platform}
-      ML_MODE: demo
+      ML_MODE: ${ML_MODE:-demo}
       MODEL_PATH: ./models/pothole-vit
-      MODEL_VERSION: civic-image-demo-heuristic-1.0.0
+      MODEL_VERSION: ${MODEL_VERSION:-civic-image-demo-heuristic-1.0.0}
       IMAGE_MODEL_PATH: ./models/efficientnet_b0.pth
       MIN_IMAGE_CLASSIFICATION_CONFIDENCE: "0.70"
       MIN_VALID_CONFIDENCE: "0.60"
@@ -98,7 +98,7 @@ services:
       DUPLICATE_SIMILARITY_THRESHOLD: "0.75"
       REDIS_URL: redis://redis:6379
       EMAIL_MODE: ${EMAIL_MODE:-console}
-      EMAIL_FROM: ${EMAIL_FROM:-Civic Issue Platform <no-reply@example.com>}
+      EMAIL_FROM: "${EMAIL_FROM:-Civic Issue Platform <no-reply@example.com>}"
       EMAIL_USER: ${EMAIL_USER:-}
       EMAIL_PASS: ${EMAIL_PASS:-}
       SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
