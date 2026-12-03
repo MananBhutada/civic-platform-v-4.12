@@ -93,9 +93,34 @@ const createVerifiedComplaint = async (req, res) => {
         latitude: lat, longitude: lng, accuracy, captured_at, user_reputation: 1.0,
       });
     } catch (mlErr) {
-      console.error('ML image analysis failed:', mlErr.message);
-      return res.status(502).json({
-        error: 'Image verification service is unavailable. Please try again shortly.',
+      console.error('ML image analysis failed; preserving submission for manual review:', mlErr.message);
+
+      // Do not invent a classification or trust score when inference is unavailable.
+      // Persist the image and queue it for a human decision instead of losing the report.
+      const uploadResult = await uploadToCloudinary(req.file.buffer, 'complaints', {
+        transformation: [{ width: 1200, crop: 'limit' }, { quality: 'auto:good' }, { fetch_format: 'auto' }],
+      });
+      const fallbackReasons = [
+        'Automated image verification was unavailable at submission time.',
+        'No ML classification or trust score was generated; manual review is required.',
+      ];
+      const { rows } = await db.query(
+        `INSERT INTO review_queue
+           (user_id, image_url, title, description, latitude, longitude,
+            issue_type, confidence, trust_score, reasons, status, address)
+         VALUES ($1,$2,$3,$4,$5,$6,NULL,NULL,NULL,$7,'PENDING',$8)
+         RETURNING *`,
+        [
+          req.user.id, uploadResult.secure_url, title, description, lat, lng,
+          JSON.stringify(fallbackReasons), address,
+        ]
+      );
+
+      return res.status(202).json({
+        result: 'review',
+        verification: 'unavailable',
+        review_queue_id: rows[0].id,
+        message: 'Your report was saved and queued for manual review because automated verification is temporarily unavailable.',
       });
     }
 
