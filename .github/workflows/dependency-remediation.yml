@@ -28,6 +28,7 @@ jobs:
         run: |
           npm install --save-exact multer@2.5.0
           npm install --save-dev --save-exact supertest@7.3.2
+          npm install --save-exact express@4.22.3 nodemailer@10.6.3 sharp@0.35.6
           npm audit fix || echo "Some remaining advisories require separately reviewed major-version upgrades; continuing with tests and lockfile capture."
       - name: Run backend regression suite
         working-directory: backend
