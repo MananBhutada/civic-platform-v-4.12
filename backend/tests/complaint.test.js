@@ -137,6 +137,32 @@ describe('POST /complaints/verified', () => {
     expect(uploadToCloudinary).not.toHaveBeenCalled(); // Patch B: rejected images are never uploaded
   });
 
+  test('ML unavailable: image is saved to the manual review queue without fabricated ML results', async () => {
+    axios.post.mockRejectedValueOnce(new Error('ML service unavailable'));
+    db.query.mockResolvedValueOnce({
+      rows: [{ id: 42, status: 'PENDING', trust_score: null }],
+    });
+
+    const app = buildApp();
+    const res = await request(app)
+      .post('/complaints/verified')
+      .field('title', 'Road damage')
+      .field('description', 'Road surface is damaged')
+      .field('latitude', '21.1458')
+      .field('longitude', '79.0882')
+      .attach('image', Buffer.alloc(250 * 1024, 'c'), { filename: 'road.jpg', contentType: 'image/jpeg' });
+
+    expect(res.status).toBe(202);
+    expect(res.body.result).toBe('review');
+    expect(res.body.verification).toBe('unavailable');
+    expect(res.body.review_queue_id).toBe(42);
+    expect(db.query).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO review_queue'),
+      expect.arrayContaining([null, null])
+    );
+    expect(uploadToCloudinary).toHaveBeenCalled();
+  });
+
   test('requires an image file', async () => {
     const app = buildApp();
     const res = await request(app)
