@@ -7,7 +7,7 @@ admins get governance analytics on top.
 
 ```
 civic-platform/
-├── frontend/     ← React 19 + Vite citizen/officer/admin app ("Nagar Register")
+├── frontend/     ← React 19 + Vite citizen/admin/department app ("Nagar Register")
 ├── backend/      ← Node.js + Express API (PostgreSQL + PostGIS)
 ├── ml-service/   ← Python FastAPI classification/trust-scoring service
 ├── db/           ← Schema + migrations + migrate.sh (deterministic DB setup)
@@ -33,9 +33,9 @@ civic-platform/
 - **Full complaint lifecycle**: assign → accept → start work → inspection →
   resolve → citizen verification, with SLA deadlines, auto-escalation
   (BullMQ/Redis worker), and an append-only audit log.
-- **Officer & admin tooling**: workload/performance views, leave requests,
-  GIS map + heatmap, Civic Health Index, department efficiency, hotspots,
-  global search, CSV export.
+- **Admin / department tooling**: complaint review and assignment, GIS map + heatmap,
+  Civic Health Index, department efficiency, hotspots, global search, audit logs,
+  and CSV export. Officer dashboard routes are not active in this version.
 - **Frontend**: role-based routing for citizen/officer/admin, Leaflet map,
   Recharts analytics, Socket.IO live updates, toast notifications. See
   `frontend/README.md` for the full feature list.
@@ -141,7 +141,7 @@ response shape and how to seed a demo NHAI mapping. Short version:
 ## Verification status and known limitations
 
 - `ML_MODE=demo` uses deterministic image colour/texture heuristics. It is not a trained classifier and must not be described as trained ML.
-- Real EfficientNet inference requires `pip install -r ml-service/requirements-trained.txt` (or the equivalent in the ML image), a compatible fine-tuned `efficientnet_b0.pth` checkpoint, and `ML_MODE=trained`. No checkpoint is committed in this repository.
+- Real EfficientNet inference requires `pip install -r ml-service/requirements-trained.txt` (or set `INSTALL_TRAINED_ML=true` for the Compose build, set `ML_MODE=trained`, set a truthful `MODEL_VERSION`, and place the checkpoint at `ml-service/models/efficientnet_b0.pth`), a compatible fine-tuned `efficientnet_b0.pth` checkpoint, and `ML_MODE=trained`. No checkpoint is committed in this repository.
 - When image-analysis is unavailable, the updated image submission path saves the uploaded image and queues it for manual review without inventing a classification or trust score. This still depends on Cloudinary and the database being available.
 - Docker Compose uses local-development defaults. Change the JWT secret before running, and supply real provider credentials for email, OAuth, and image storage.
 - The current frontend route set has citizen and admin/department dashboards; the officer dashboard routes are not registered in this version. Do not treat officer UI workflows as verified.
@@ -158,7 +158,7 @@ all classification paths (explicit NHAI mapping, municipal fallback, the
 exercised directly against that database. `db/migrate.sh` was also
 confirmed to be safely re-runnable, which an earlier version was not.
 
-What hasn't been exercised in this environment: a real Nominatim reverse-
+The current code-level audit did not run the full stack in a live environment. What has not been re-verified for this stabilization branch: a real Nominatim reverse-
 geocode call (network-restricted in the environment this was verified in)
 and real SMTP delivery. Both paths fail gracefully by design — reverse-geocode
 failure just means `road_name` comes back `null` and routing falls through to
@@ -167,12 +167,28 @@ should expect to see that specific fallback the first time you try it live,
 rather than an NHAI/municipal classification, until Nominatim is reachable
 from wherever you deploy this.
 
+## Local run commands
+
+```bash
+# Inspect startup and service health
+docker compose ps
+docker compose logs -f backend ml-service
+curl http://localhost:5000/health
+curl http://localhost:8000/health
+
+# Stop containers while keeping the PostgreSQL volume
+docker compose down
+
+# WARNING: this also deletes the persisted local database volume
+docker compose down -v
+```
+
 ## Deployment (student-project stack)
 
 - **Frontend**: Vercel / Netlify (or the included `frontend/Dockerfile` + any
   static host / nginx).
 - **Backend**: Render / Railway (set `DATABASE_URL` + the env vars in
-  `backend/.env.example`).
+  the root `.env.example` as a starting point).
 - **ML service**: Render (separate service), or omit — the core flow
   degrades gracefully without it.
 - **Database**: Supabase or Render PostgreSQL (PostGIS enabled).
