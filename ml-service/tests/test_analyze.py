@@ -78,6 +78,8 @@ def test_analyze_success_clear_photo_with_gps():
     assert isinstance(body["model_version"], str) and body["model_version"]
     assert 0 <= body["trust_score"] <= 100
     assert isinstance(body["top3"], list) and len(body["top3"]) >= 1
+    assert isinstance(body["phash"], str) and len(body["phash"]) == 16
+    assert all(ch in "0123456789abcdef" for ch in body["phash"].lower())
     assert body["issue_type"] in (
         "garbage", "pothole", "waterlogging", "streetlight",
         "sewage", "illegal_dumping", "road_damage", "other",
