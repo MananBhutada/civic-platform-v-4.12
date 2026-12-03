@@ -36,7 +36,7 @@ civic-platform/
 - **Admin / department tooling**: complaint review and assignment, GIS map + heatmap,
   Civic Health Index, department efficiency, hotspots, global search, audit logs,
   and CSV export. Officer dashboard routes are not active in this version.
-- **Frontend**: role-based routing for citizen/officer/admin, Leaflet map,
+- **Frontend**: role-based routing for citizen/admin/department, Leaflet map,
   Recharts analytics, Socket.IO live updates, toast notifications. See
   `frontend/README.md` for the full feature list.
 
@@ -89,7 +89,7 @@ straight to the migrations).
 
 ### 2. Backend
 
-Create `backend/.env` with at least `DATABASE_URL`, `JWT_SECRET`, and `EMAIL_MODE=console` for local testing. Add Google OAuth, Cloudinary, Redis, and SMTP/Brevo/Resend variables only when those integrations are configured. Then run:
+From `backend/`, copy the root template with `cp ../.env.example .env`, then set `DATABASE_URL` for your local PostgreSQL instance, replace `JWT_SECRET` with a long random value, and keep `EMAIL_MODE=console` for local testing. Add Google OAuth, Cloudinary, Redis, and SMTP/Brevo/Resend variables only when those integrations are configured. Then run:
 
 ```bash
 cd backend
