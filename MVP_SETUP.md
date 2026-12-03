@@ -19,7 +19,7 @@ flow was added alongside it, not instead of it.
 
 ## 1. Required environment variables
 
-Copy `backend/.env.example` to `backend/.env` and fill in at least:
+Copy the root `.env.example` to `.env` for Docker Compose, or create `backend/.env` manually for a standalone backend. Fill in at least:
 
 ```
 DATABASE_URL=postgresql://user:pass@host:5432/civic_platform
