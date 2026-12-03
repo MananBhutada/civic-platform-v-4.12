@@ -1,0 +1,56 @@
+name: Dependency remediation
+
+on:
+  push:
+    branches: ["mvp/stabilization"]
+    paths:
+      - ".github/workflows/dependency-remediation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: mvp/stabilization
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Upgrade vulnerable direct dependencies
+        working-directory: backend
+        run: |
+          npm install --save-exact multer@2.5.0
+          npm install --save-dev --save-exact supertest@7.3.2
+          npm audit fix
+      - name: Run backend regression suite
+        working-directory: backend
+        run: npm test
+      - name: Generate dependency audit report
+        working-directory: backend
+        run: |
+          npm audit --json > ../npm-audit.json || true
+          node -e "const a=require('../npm-audit.json'); console.log(JSON.stringify({metadata:a.metadata?.vulnerabilities, advisories:Object.keys(a.vulnerabilities||{})},null,2))"
+      - name: Upload dependency audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-npm-audit
+          path: npm-audit.json
+          if-no-files-found: error
+      - name: Commit regenerated dependency lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/package.json backend/package-lock.json
+          if git diff --cached --quiet; then
+            echo "No dependency changes to commit."
+          else
+            git commit -m "fix(deps): patch vulnerable backend dependencies [skip ci]"
+            git push origin HEAD:mvp/stabilization
+          fi
