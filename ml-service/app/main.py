@@ -19,12 +19,11 @@ from . import image_analysis  # noqa: E402
 app.include_router(image_analysis.router)
 
 # ── Database connection ──────────────────────────────────────
-DB_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql://postgres:Aashi%40123@localhost:5432/civic_platform"
-)
+DB_URL = os.getenv("DATABASE_URL")
 
 def get_db():
+    if not DB_URL:
+        raise RuntimeError("DATABASE_URL is not configured")
     return psycopg2.connect(DB_URL)
 
 # ── Models ───────────────────────────────────────────────────
