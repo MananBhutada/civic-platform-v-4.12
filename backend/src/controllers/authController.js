@@ -260,7 +260,7 @@ const resendOTP = async (req, res) => {
 // ── POST /auth/logout ────────────────────────────────────────
 const logout = async (req, res) => {
   try {
-    const { token: _unusedToken, tokenExp, user } = req;
+    const { tokenExp, user } = req;
     const token = req.token;
     const expires_at = new Date(tokenExp * 1000);
 
