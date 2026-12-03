@@ -9,12 +9,16 @@ const getDashboard = async (req, res) => {
   let idx = 1;
 
   if (city_id) {
-    conditions.push('city_id = 
+    const placeholder = String.fromCharCode(36) + idx;
+    conditions.push('city_id = ' + placeholder);
+    qualifiedConditions.push('c.city_id = ' + placeholder);
     values.push(city_id);
     idx++;
   }
   if (ward_id) {
-    conditions.push('ward_id = 
+    const placeholder = String.fromCharCode(36) + idx;
+    conditions.push('ward_id = ' + placeholder);
+    qualifiedConditions.push('c.ward_id = ' + placeholder);
     values.push(ward_id);
     idx++;
   }
