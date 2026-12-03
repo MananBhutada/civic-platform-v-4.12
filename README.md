@@ -52,9 +52,7 @@ docker compose config -q
 docker compose up --build -d
 ```
 
-This builds and starts, in order: `postgres` → `migrate` (applies the full
-schema, one-shot) → `redis` / `ml-service` → `backend` / `sla-worker` →
-`frontend`.
+This builds and starts, in order: `postgres` → `migrate` (applies schema, all migrations, and idempotent default seeds) → `redis` / `ml-service` → `backend` / `sla-worker` → `frontend`.
 
 - Frontend: http://localhost:5173
 - Backend API: http://localhost:5000/api — health check at
@@ -93,7 +91,7 @@ From `backend/`, copy the root template with `cp ../.env.example .env`, then set
 
 ```bash
 cd backend
-npm install
+npm ci
 npm run db:migrate
 npm run dev                # http://localhost:5000
 ```
@@ -113,7 +111,7 @@ uvicorn app.main:app --reload --port 8000
 ```bash
 cd frontend
 # Optional .env: VITE_API_URL=http://localhost:5000/api
-npm install
+npm ci
 npm run dev                 # http://localhost:3000
 ```
 
@@ -124,7 +122,7 @@ cd backend
 npm test
 ```
 
-Run the repository's current Jest suites with `npm test` from `backend/`. The ML service has its own pytest suite: `cd ml-service && pip install -r requirements.txt pytest && pytest -q`. These automated tests do not replace the full browser + live provider integration checks listed below.
+Run the repository's current Jest suites with `npm test` from `backend/`. The backend lockfile audit is enforced in CI with `npm audit --audit-level=low`. The ML service has its own pytest suite: `cd ml-service && pip install -r requirements.txt pytest && pytest -q`. GitHub Actions also builds all Docker images, starts the Compose stack, checks backend/ML/frontend health, and verifies PostGIS. Real browser flows and external-provider delivery still require configured credentials.
 
 ## Demonstrating the road-authority routing flow
 
@@ -145,6 +143,8 @@ response shape and how to seed a demo NHAI mapping. Short version:
 - `ML_MODE=demo` uses deterministic image colour/texture heuristics. It is not a trained classifier and must not be described as trained ML.
 - Real EfficientNet inference requires `pip install -r requirements-trained.txt` in a manual environment, or `INSTALL_TRAINED_ML=true` for the Compose build. Also set `ML_MODE=trained`, set a truthful `MODEL_VERSION`, and place a compatible fine-tuned checkpoint at `ml-service/models/efficientnet_b0.pth`. No checkpoint is committed in this repository.
 - When image-analysis is unavailable, the updated image submission path saves the uploaded image and queues it for manual review without inventing a classification or trust score. This still depends on Cloudinary and the database being available.
+- Perceptual hashes are now persisted by the backend only after a complaint or review-queue record exists; review approval links the hash to the resulting complaint, and review rejection removes the queued hash.
+- The migration runner now applies idempotent department and road-authority seed scripts. Seeded contact emails are intentionally blank until verified addresses are supplied; migration 011 clears previously seeded placeholder addresses. Ward polygon geometries are not bundled and must be loaded separately for exact ward-level routing.
 - Docker Compose uses local-development defaults. Change the JWT secret before running, and supply real provider credentials for email, OAuth, and image storage.
 - The current frontend route set has citizen and admin/department dashboards; the officer dashboard routes are not registered in this version. Do not treat officer UI workflows as verified.
 
