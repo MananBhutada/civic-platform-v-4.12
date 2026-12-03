@@ -170,12 +170,14 @@ const createVerifiedComplaint = async (req, res) => {
       await db.query(
         `INSERT INTO ml_image_analysis
            (review_queue_id, issue_type, confidence, top3, is_blurry, is_screenshot,
-            is_duplicate, trust_score, trust_breakdown, status, rejection_reasons)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+            is_duplicate, trust_score, trust_breakdown, status, rejection_reasons,
+            inference_mode, model_version)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
         [
           queueEntry.id, issue_type, confidence, JSON.stringify(ml.top3 || []),
           is_blurry, is_screenshot, is_duplicate, trust_score,
           JSON.stringify(ml.breakdown || {}), 'review', JSON.stringify(rejection_reasons),
+          ml.inference_mode || null, ml.model_version || null,
         ]
       );
 
@@ -234,11 +236,12 @@ const createVerifiedComplaint = async (req, res) => {
     await db.query(
       `INSERT INTO ml_image_analysis
          (complaint_id, issue_type, confidence, top3, is_blurry, is_screenshot,
-          is_duplicate, trust_score, trust_breakdown, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'approved')`,
+          is_duplicate, trust_score, trust_breakdown, status, inference_mode, model_version)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'approved',$10,$11)`,
       [
         complaint.id, issue_type, confidence, JSON.stringify(ml.top3 || []),
         is_blurry, is_screenshot, is_duplicate, trust_score, JSON.stringify(ml.breakdown || {}),
+        ml.inference_mode || null, ml.model_version || null,
       ]
     );
 
