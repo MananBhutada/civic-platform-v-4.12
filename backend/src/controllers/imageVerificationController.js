@@ -29,6 +29,22 @@ const ML_URL = () => process.env.ML_SERVICE_URL || 'http://localhost:8000';
 const APPROVE_THRESHOLD = 80;
 const REVIEW_THRESHOLD  = 60;
 
+// Persist image hashes only after the backend has a durable complaint or
+// review-queue record to associate them with. A hash-store failure must not
+// discard an otherwise valid civic report.
+async function persistImageHash(phash, imageUrl, { complaintId = null, reviewQueueId = null } = {}) {
+  if (!phash) return;
+  try {
+    await db.query(
+      `INSERT INTO image_hashes (hash, complaint_id, image_url, review_queue_id)
+       VALUES ($1, $2, $3, $4)`,
+      [phash, complaintId, imageUrl, reviewQueueId]
+    );
+  } catch (err) {
+    console.warn('Image hash persistence skipped:', err.message);
+  }
+}
+
 /**
  * Calls the ML service's image-analysis endpoint with the raw image
  * buffer + citizen-supplied GPS/device metadata.
@@ -166,6 +182,7 @@ const createVerifiedComplaint = async (req, res) => {
         ]
       );
       const queueEntry = rows[0];
+      await persistImageHash(ml.phash, image_url, { reviewQueueId: queueEntry.id });
 
       await db.query(
         `INSERT INTO ml_image_analysis
@@ -223,6 +240,7 @@ const createVerifiedComplaint = async (req, res) => {
       ]
     );
     const complaint = rows[0];
+    await persistImageHash(ml.phash, image_url, { complaintId: complaint.id });
 
     // ── Pothole → NMC/NHAI routing (Flaw #11 fix) ────────────
     // Almost every real complaint comes through this image-verified
