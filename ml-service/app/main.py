@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 from typing import Optional
 import math
+import importlib.util
 import psycopg2
 import os
 
@@ -200,7 +201,13 @@ async def recalculate_priority(
 async def health():
     checkpoint_available = os.path.isfile(IMAGE_MODEL_PATH)
     if ML_MODE == "trained":
-        model_status = "checkpoint_available" if checkpoint_available else "checkpoint_missing"
+        dependencies_available = importlib.util.find_spec("torch") is not None and importlib.util.find_spec("torchvision") is not None
+        if not dependencies_available:
+            model_status = "trained_dependencies_missing"
+        elif not checkpoint_available:
+            model_status = "checkpoint_missing"
+        else:
+            model_status = "trained_checkpoint_configured"
     else:
         model_status = "demo_heuristic"
     return {
