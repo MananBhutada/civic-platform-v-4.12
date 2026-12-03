@@ -110,8 +110,8 @@ services:
       # Left blank on purpose — the app reports AUTHORITY_EMAIL_NOT_CONFIGURED
       # rather than inventing a government address. Fill these in to see
       # a real (console-logged) authority email during the demo.
-      NHAI_EMAIL: ""
-      DEFAULT_MUNICIPAL_EMAIL: ""
+      NHAI_EMAIL: ${NHAI_EMAIL:-}
+      DEFAULT_MUNICIPAL_EMAIL: ${DEFAULT_MUNICIPAL_EMAIL:-}
     ports:
       - "5000:5000"
     depends_on:
@@ -138,9 +138,14 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/civic_platform
       REDIS_URL: redis://redis:6379
-      EMAIL_MODE: console
-      EMAIL_FROM: "Civic Issue Platform <no-reply@example.com>"
-      FRONTEND_URL: http://localhost:5173
+      EMAIL_MODE: ${EMAIL_MODE:-console}
+      EMAIL_FROM: ${EMAIL_FROM:-Civic Issue Platform <no-reply@example.com>}
+      EMAIL_USER: ${EMAIL_USER:-}
+      EMAIL_PASS: ${EMAIL_PASS:-}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
     depends_on:
       postgres:
         condition: service_healthy
