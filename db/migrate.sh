@@ -50,4 +50,13 @@ for f in "$SCRIPT_DIR"/migration_*.sql; do
   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
 done
 
+# Seed the built-in department and road-authority types after all tables
+# and cleanup migrations exist. These scripts are idempotent and contain
+# no unverified contact emails; operators configure real addresses later.
+for f in "$SCRIPT_DIR"/seed_*.sql; do
+  [ -e "$f" ] || continue
+  echo "==> Seeding $(basename "$f")"
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
+done
+
 echo "==> Database setup complete."
