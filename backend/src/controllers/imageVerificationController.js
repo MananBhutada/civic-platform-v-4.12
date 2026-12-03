@@ -29,6 +29,22 @@ const ML_URL = () => process.env.ML_SERVICE_URL || 'http://localhost:8000';
 const APPROVE_THRESHOLD = 80;
 const REVIEW_THRESHOLD  = 60;
 
+// Persist image hashes only after the backend has a durable complaint or
+// review-queue record to associate them with. A hash-store failure must not
+// discard an otherwise valid civic report.
+async function persistImageHash(phash, imageUrl, { complaintId = null, reviewQueueId = null } = {}) {
+  if (!phash) return;
+  try {
+    await db.query(
+      `INSERT INTO image_hashes (hash, complaint_id, image_url, review_queue_id)
+       VALUES ($1, $2, $3, $4)`,
+      [phash, complaintId, imageUrl, reviewQueueId]
+    );
+  } catch (err) {
+    console.warn('Image hash persistence skipped:', err.message);
+  }
+}
+
 /**
  * Calls the ML service's image-analysis endpoint with the raw image
  * buffer + citizen-supplied GPS/device metadata.
@@ -93,9 +109,34 @@ const createVerifiedComplaint = async (req, res) => {
         latitude: lat, longitude: lng, accuracy, captured_at, user_reputation: 1.0,
       });
     } catch (mlErr) {
-      console.error('ML image analysis failed:', mlErr.message);
-      return res.status(502).json({
-        error: 'Image verification service is unavailable. Please try again shortly.',
+      console.error('ML image analysis failed; preserving submission for manual review:', mlErr.message);
+
+      // Do not invent a classification or trust score when inference is unavailable.
+      // Persist the image and queue it for a human decision instead of losing the report.
+      const uploadResult = await uploadToCloudinary(req.file.buffer, 'complaints', {
+        transformation: [{ width: 1200, crop: 'limit' }, { quality: 'auto:good' }, { fetch_format: 'auto' }],
+      });
+      const fallbackReasons = [
+        'Automated image verification was unavailable at submission time.',
+        'No ML classification or trust score was generated; manual review is required.',
+      ];
+      const { rows } = await db.query(
+        `INSERT INTO review_queue
+           (user_id, image_url, title, description, latitude, longitude,
+            issue_type, confidence, trust_score, reasons, status, address)
+         VALUES ($1,$2,$3,$4,$5,$6,NULL,NULL,NULL,$7,'PENDING',$8)
+         RETURNING *`,
+        [
+          req.user.id, uploadResult.secure_url, title, description, lat, lng,
+          JSON.stringify(fallbackReasons), address,
+        ]
+      );
+
+      return res.status(202).json({
+        result: 'review',
+        verification: 'unavailable',
+        review_queue_id: rows[0].id,
+        message: 'Your report was saved and queued for manual review because automated verification is temporarily unavailable.',
       });
     }
 
@@ -141,16 +182,19 @@ const createVerifiedComplaint = async (req, res) => {
         ]
       );
       const queueEntry = rows[0];
+      await persistImageHash(ml.phash, image_url, { reviewQueueId: queueEntry.id });
 
       await db.query(
         `INSERT INTO ml_image_analysis
            (review_queue_id, issue_type, confidence, top3, is_blurry, is_screenshot,
-            is_duplicate, trust_score, trust_breakdown, status, rejection_reasons)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+            is_duplicate, trust_score, trust_breakdown, status, rejection_reasons,
+            inference_mode, model_version)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
         [
           queueEntry.id, issue_type, confidence, JSON.stringify(ml.top3 || []),
           is_blurry, is_screenshot, is_duplicate, trust_score,
           JSON.stringify(ml.breakdown || {}), 'review', JSON.stringify(rejection_reasons),
+          ml.inference_mode || null, ml.model_version || null,
         ]
       );
 
@@ -196,6 +240,7 @@ const createVerifiedComplaint = async (req, res) => {
       ]
     );
     const complaint = rows[0];
+    await persistImageHash(ml.phash, image_url, { complaintId: complaint.id });
 
     // ── Pothole → NMC/NHAI routing (Flaw #11 fix) ────────────
     // Almost every real complaint comes through this image-verified
@@ -209,11 +254,12 @@ const createVerifiedComplaint = async (req, res) => {
     await db.query(
       `INSERT INTO ml_image_analysis
          (complaint_id, issue_type, confidence, top3, is_blurry, is_screenshot,
-          is_duplicate, trust_score, trust_breakdown, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'approved')`,
+          is_duplicate, trust_score, trust_breakdown, status, inference_mode, model_version)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'approved',$10,$11)`,
       [
         complaint.id, issue_type, confidence, JSON.stringify(ml.top3 || []),
         is_blurry, is_screenshot, is_duplicate, trust_score, JSON.stringify(ml.breakdown || {}),
+        ml.inference_mode || null, ml.model_version || null,
       ]
     );
 

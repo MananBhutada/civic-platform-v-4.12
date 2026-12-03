@@ -123,10 +123,12 @@ describe('roadAuthorityService — authority classification', () => {
     expect(routing.status).toBe('ROUTED');
   });
 
-  test('Test 5a — no road name at all resolves to AUTHORITY_NOT_RESOLVED, never crashes', async () => {
+  test('an unnamed road in a known city falls back to municipal authority without inventing an email', async () => {
+    db.query.mockResolvedValueOnce({ rows: [] }); // no city-specific or global authority contact
     const routing = await resolveRoadAuthority({ roadName: null, roadType: null, city: 'Nagpur' });
-    expect(routing.status).toBe('AUTHORITY_NOT_RESOLVED');
-    expect(routing.authorityType).toBeNull();
+    expect(routing.status).toBe('AUTHORITY_EMAIL_NOT_CONFIGURED');
+    expect(routing.authorityType).toBe('LOCAL_MUNICIPAL');
+    expect(routing.authorityEmail).toBeNull();
   });
 
   test('Test 5b — authority resolved but no email configured anywhere returns AUTHORITY_EMAIL_NOT_CONFIGURED, never fabricates an address', async () => {

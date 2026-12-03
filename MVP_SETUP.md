@@ -19,7 +19,7 @@ flow was added alongside it, not instead of it.
 
 ## 1. Required environment variables
 
-Copy `backend/.env.example` to `backend/.env` and fill in at least:
+Copy the root `.env.example` to `.env` for Docker Compose, or create `backend/.env` manually for a standalone backend. Fill in at least:
 
 ```
 DATABASE_URL=postgresql://user:pass@host:5432/civic_platform
@@ -74,7 +74,7 @@ actually running `db/migrate.sh` twice in a row against a live database.
 ### (Optional) seed an example NHAI mapping for the demo
 
 The `road_authority_mappings` table starts empty — nothing is pre-classified
-as NHAI out of the box, on purpose (see "Assumptions"). To make a specific
+as NHAI out of the box, on purpose (see "Assumptions"). The default authority rows are seeded with NULL emails; no unverified email address is used. To make a specific
 road resolve to NHAI for a demo:
 
 ```sql
@@ -90,7 +90,7 @@ Any complaint whose reverse-geocoded road matches `Wardha Road` in `Nagpur`
 
 ```bash
 cd backend
-npm install
+npm ci
 npm start          # or: npm run dev
 ```
 
@@ -143,10 +143,10 @@ This runs all three suites, including the new one:
        "road_name": "Wardha Road",
        "authority_type": "NHAI",
        "authority_name": "National Highways Authority of India",
-       "authority_email": "nhai@example.gov.in",
+       "authority_email": null,
        "confidence": "high",
        "source": "explicit_mapping",
-       "status": "ROUTED"
+       "status": "AUTHORITY_EMAIL_NOT_CONFIGURED"
      },
      "notification": { "email_sent": true }
    }
@@ -156,7 +156,7 @@ This runs all three suites, including the new one:
    instead of actually being sent — you'll see the full subject/recipient/
    body logged right there, which is enough to demo the flow without real
    SMTP credentials. Set `EMAIL_MODE=smtp` + `EMAIL_USER`/`EMAIL_PASS` to
-   send for real.
+   send for real, and supply a verified `NHAI_EMAIL` / `DEFAULT_MUNICIPAL_EMAIL` or a verified contact in `road_authorities`.
 
 5. Try a coordinate with no NHAI mapping — you'll get
    `authority_type: "LOCAL_MUNICIPAL"`. Try one with no `DEFAULT_MUNICIPAL_EMAIL`

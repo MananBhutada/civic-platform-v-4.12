@@ -10,6 +10,7 @@
 -- NULL forever and "concerned department" never appears anywhere in
 -- the app. Run this once against your database:
 --   psql civic_platform -f db/seed_departments.sql
+-- Contact addresses are intentionally NULL until an operator supplies verified official addresses.
 -- Safe to re-run — it skips rows that already exist by name.
 -- ============================================================
 
@@ -22,12 +23,12 @@ UPDATE departments
 
 INSERT INTO departments (name, contact_email, categories, ward_id)
 SELECT * FROM (VALUES
-  ('NMC',                               'nmc@civic.gov.in',        ARRAY['pothole'],          NULL::INT),
-  ('Sanitation Department',            'sanitation@civic.gov.in', ARRAY['garbage','illegal_dumping'], NULL::INT),
-  ('Electrical Department',            'electrical@civic.gov.in', ARRAY['streetlight'],      NULL::INT),
-  ('Water Supply Department',          'water@civic.gov.in',      ARRAY['water_leakage'],    NULL::INT),
-  ('Drainage & Sewerage Department',   'drainage@civic.gov.in',   ARRAY['drainage'],          NULL::INT),
-  ('General Civic Grievance Cell',     'grievance@civic.gov.in',  NULL::TEXT[],                NULL::INT)
+  ('NMC',                               NULL,        ARRAY['pothole'],          NULL::INT),
+  ('Sanitation Department',            NULL, ARRAY['garbage','illegal_dumping'], NULL::INT),
+  ('Electrical Department',            NULL, ARRAY['streetlight'],      NULL::INT),
+  ('Water Supply Department',          NULL,      ARRAY['water_leakage'],    NULL::INT),
+  ('Drainage & Sewerage Department',   NULL,   ARRAY['drainage'],          NULL::INT),
+  ('General Civic Grievance Cell',     NULL,  NULL::TEXT[],                NULL::INT)
 ) AS v(name, contact_email, categories, ward_id)
 WHERE NOT EXISTS (
   SELECT 1 FROM departments d WHERE d.name = v.name

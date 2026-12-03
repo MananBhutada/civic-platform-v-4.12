@@ -1,0 +1,5 @@
+# Optional dependencies for real EfficientNet-B0 inference.
+# Install only when ML_MODE=trained and a compatible fine-tuned checkpoint exists.
+-r requirements.txt
+torch==2.3.0
+torchvision==0.18.0

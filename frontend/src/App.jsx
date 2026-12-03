@@ -38,7 +38,9 @@ function OAuthSuccess() {
   const navigate  = useNavigate();
 
   useEffect(() => {
-    const token = params.get('token');
+    const token = params.get('token') || new URLSearchParams(window.location.hash.slice(1)).get('token');
+    // Remove the one-time token from browser history immediately after reading it.
+    if (window.location.hash) window.history.replaceState({}, document.title, window.location.pathname);
     if (!token) { navigate('/login'); return; }
 
     // Decode JWT payload to get user info

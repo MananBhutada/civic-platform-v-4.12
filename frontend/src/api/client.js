@@ -19,6 +19,7 @@ client.interceptors.response.use(
     if (err.response?.status === 401) {
       localStorage.removeItem('civic_token');
       localStorage.removeItem('civic_user');
+      window.dispatchEvent(new Event('civic:unauthorized'));
       if (!window.location.pathname.startsWith('/login')) {
         window.location.href = '/login';
       }

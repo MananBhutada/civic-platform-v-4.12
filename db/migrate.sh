@@ -15,6 +15,15 @@
 # ============================================================
 set -euo pipefail
 
+# When invoked via `npm run db:migrate`, load backend/.env if the caller
+# has not already supplied DATABASE_URL in the process environment.
+if [ -z "${DATABASE_URL:-}" ] && [ -f "$(dirname "${BASH_SOURCE[0]}")/../backend/.env" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$(dirname "${BASH_SOURCE[0]}")/../backend/.env"
+  set +a
+fi
+
 if [ -z "${DATABASE_URL:-}" ]; then
   echo "ERROR: DATABASE_URL is not set." >&2
   exit 1
@@ -38,6 +47,15 @@ fi
 for f in "$SCRIPT_DIR"/migration_*.sql; do
   [ -e "$f" ] || continue
   echo "==> Applying $(basename "$f")"
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
+done
+
+# Seed the built-in department and road-authority types after all tables
+# and cleanup migrations exist. These scripts are idempotent and contain
+# no unverified contact emails; operators configure real addresses later.
+for f in "$SCRIPT_DIR"/seed_*.sql; do
+  [ -e "$f" ] || continue
+  echo "==> Seeding $(basename "$f")"
   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
 done
 

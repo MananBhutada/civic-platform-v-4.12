@@ -1,20 +1,18 @@
-version: "3.9"
-
 services:
   postgres:
     image: postgis/postgis:16-3.4
     container_name: civic-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: civic_platform
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-civic_platform}
     ports:
       - "5432:5432"
     volumes:
       - civic_pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d civic_platform"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-civic_platform}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -33,7 +31,7 @@ services:
     volumes:
       - ./db:/db:ro
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/civic_platform
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-civic_platform}
     entrypoint: ["bash", "/db/migrate.sh"]
     depends_on:
       postgres:
@@ -54,17 +52,21 @@ services:
   ml-service:
     build:
       context: ./ml-service
+      args:
+        INSTALL_TRAINED_ML: ${INSTALL_TRAINED_ML:-false}
     container_name: civic-ml-service
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/civic_platform
-      ML_MODE: demo
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-civic_platform}
+      ML_MODE: ${ML_MODE:-demo}
       MODEL_PATH: ./models/pothole-vit
-      MODEL_VERSION: pothole-vit-mvp-1.0.0
+      MODEL_VERSION: ${MODEL_VERSION:-civic-image-demo-heuristic-1.0.0}
       IMAGE_MODEL_PATH: ./models/efficientnet_b0.pth
       MIN_IMAGE_CLASSIFICATION_CONFIDENCE: "0.70"
       MIN_VALID_CONFIDENCE: "0.60"
       BLUR_VARIANCE_THRESHOLD: "80"
+    volumes:
+      - ./ml-service/models:/app/models:ro
     ports:
       - "8000:8000"
     depends_on:
@@ -84,25 +86,40 @@ services:
     environment:
       PORT: 5000
       NODE_ENV: production
-      ALLOWED_ORIGINS: http://localhost:5173,http://localhost:3000
-      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/civic_platform
-      JWT_SECRET: replace-with-a-long-random-string
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-civic_platform}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the root .env file}
       JWT_EXPIRES_IN: 7d
       ML_SERVICE_URL: http://ml-service:8000
       ML_REQUEST_TIMEOUT_MS: "30000"
       DUPLICATE_RADIUS_METERS: "200"
       DUPLICATE_SIMILARITY_THRESHOLD: "0.75"
       REDIS_URL: redis://redis:6379
-      EMAIL_MODE: console
-      EMAIL_FROM: "Civic Issue Platform <no-reply@example.com>"
-      FRONTEND_URL: http://localhost:5173
-      DASHBOARD_BASE_URL: http://localhost:5173
+      EMAIL_MODE: ${EMAIL_MODE:-console}
+      EMAIL_FROM: "${EMAIL_FROM:-Civic Issue Platform <no-reply@example.com>}"
+      EMAIL_USER: ${EMAIL_USER:-}
+      EMAIL_PASS: ${EMAIL_PASS:-}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:-http://localhost:5000/api/auth/google/callback}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      DASHBOARD_BASE_URL: ${FRONTEND_URL:-http://localhost:5173}
       # Road-authority routing (see db/migration_007_road_authority.sql).
       # Left blank on purpose — the app reports AUTHORITY_EMAIL_NOT_CONFIGURED
       # rather than inventing a government address. Fill these in to see
       # a real (console-logged) authority email during the demo.
-      NHAI_EMAIL: ""
-      DEFAULT_MUNICIPAL_EMAIL: ""
+      NHAI_EMAIL: ${NHAI_EMAIL:-}
+      DEFAULT_MUNICIPAL_EMAIL: ${DEFAULT_MUNICIPAL_EMAIL:-}
     ports:
       - "5000:5000"
     depends_on:
@@ -127,11 +144,20 @@ services:
     restart: unless-stopped
     command: ["node", "src/jobs/slaEscalationJob.js"]
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/civic_platform
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-civic_platform}
       REDIS_URL: redis://redis:6379
-      EMAIL_MODE: console
-      EMAIL_FROM: "Civic Issue Platform <no-reply@example.com>"
-      FRONTEND_URL: http://localhost:5173
+      EMAIL_MODE: ${EMAIL_MODE:-console}
+      EMAIL_FROM: "${EMAIL_FROM:-Civic Issue Platform <no-reply@example.com>}"
+      EMAIL_USER: ${EMAIL_USER:-}
+      EMAIL_PASS: ${EMAIL_PASS:-}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
     depends_on:
       postgres:
         condition: service_healthy
@@ -144,8 +170,8 @@ services:
     build:
       context: ./frontend
       args:
-        VITE_API_URL: http://localhost:5000/api
-        VITE_SOCKET_URL: http://localhost:5000
+        VITE_API_URL: ${PUBLIC_API_URL:-http://localhost:5000/api}
+        VITE_SOCKET_URL: ${PUBLIC_SOCKET_URL:-http://localhost:5000}
     container_name: civic-frontend
     restart: unless-stopped
     ports:

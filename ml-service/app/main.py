@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 from typing import Optional
 import math
+import importlib.util
 import psycopg2
 import os
 
@@ -16,15 +17,15 @@ app = FastAPI(title="Civic Platform ML Service", version="1.0.0")
 # duplicate detection, EfficientNet-B0 classification, trust score.
 # Lives in app/image_analysis.py, does not touch anything below.
 from . import image_analysis  # noqa: E402
+from .services.classifier import ML_MODE, MODEL_VERSION, IMAGE_MODEL_PATH  # noqa: E402
 app.include_router(image_analysis.router)
 
 # ── Database connection ──────────────────────────────────────
-DB_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql://postgres:Aashi%40123@localhost:5432/civic_platform"
-)
+DB_URL = os.getenv("DATABASE_URL")
 
 def get_db():
+    if not DB_URL:
+        raise RuntimeError("DATABASE_URL is not configured")
     return psycopg2.connect(DB_URL)
 
 # ── Models ───────────────────────────────────────────────────
@@ -198,4 +199,20 @@ async def recalculate_priority(
 
 @app.get("/health")
 async def health():
-    return {"status": "ok"}
+    checkpoint_available = os.path.isfile(IMAGE_MODEL_PATH)
+    if ML_MODE == "trained":
+        dependencies_available = importlib.util.find_spec("torch") is not None and importlib.util.find_spec("torchvision") is not None
+        if not dependencies_available:
+            model_status = "trained_dependencies_missing"
+        elif not checkpoint_available:
+            model_status = "checkpoint_missing"
+        else:
+            model_status = "trained_checkpoint_configured"
+    else:
+        model_status = "demo_heuristic"
+    return {
+        "status": "ok",
+        "model_mode": ML_MODE,
+        "model_version": MODEL_VERSION,
+        "model_status": model_status,
+    }

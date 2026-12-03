@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useMemo } from 'react';
+import { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 
 const AuthContext = createContext(null);
 
@@ -12,6 +12,17 @@ export function AuthProvider({ children }) {
     }
   });
   const [token, setToken] = useState(() => localStorage.getItem('civic_token'));
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      localStorage.removeItem('civic_token');
+      localStorage.removeItem('civic_user');
+      setToken(null);
+      setUser(null);
+    };
+    window.addEventListener('civic:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('civic:unauthorized', handleUnauthorized);
+  }, []);
 
   const login = useCallback((newToken, newUser) => {
     localStorage.setItem('civic_token', newToken);
