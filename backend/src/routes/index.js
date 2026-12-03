@@ -36,10 +36,21 @@ router.post('/auth/logout',            authenticate, auth.logout);
 router.get('/auth/me',                 authenticate, auth.getMe);
 
 // ── Auth — Google OAuth ───────────────────────────────────────
+const requireGoogleOAuth = (_req, res, next) => {
+  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
+    return res.status(503).json({
+      error: 'Google OAuth is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to enable it.',
+    });
+  }
+  next();
+};
+
 router.get('/auth/google',
+  requireGoogleOAuth,
   passport.authenticate('google', { scope: ['profile', 'email'], session: false })
 );
 router.get('/auth/google/callback',
+  requireGoogleOAuth,
   passport.authenticate('google', { session: false, failureRedirect: '/api/auth/google/failed' }),
   auth.googleCallback
 );
