@@ -176,7 +176,7 @@ describe('POST /complaints/verified', () => {
     expect(res.body.error).toMatch(/image is required/i);
   });
 
-  test('rejects images under 200KB before any ML call or Cloudinary upload (Patch F)', async () => {
+  test('rejects images under 20KB before any ML call or Cloudinary upload (Patch F)', async () => {
     const app = buildApp();
     const res = await request(app)
       .post('/complaints/verified')
@@ -187,7 +187,7 @@ describe('POST /complaints/verified', () => {
       .attach('image', Buffer.from('too-small'), { filename: 'tiny.jpg', contentType: 'image/jpeg' });
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/at least 200KB/i);
+    expect(res.body.error).toMatch(/at least 20KB/i);
     expect(axios.post).not.toHaveBeenCalled(); // never reached the ML call
     expect(db.query).not.toHaveBeenCalled();   // never reached the database
   });
