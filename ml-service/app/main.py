@@ -16,6 +16,7 @@ app = FastAPI(title="Civic Platform ML Service", version="1.0.0")
 # duplicate detection, EfficientNet-B0 classification, trust score.
 # Lives in app/image_analysis.py, does not touch anything below.
 from . import image_analysis  # noqa: E402
+from .services.classifier import ML_MODE, MODEL_VERSION, IMAGE_MODEL_PATH  # noqa: E402
 app.include_router(image_analysis.router)
 
 # ── Database connection ──────────────────────────────────────
@@ -197,4 +198,14 @@ async def recalculate_priority(
 
 @app.get("/health")
 async def health():
-    return {"status": "ok"}
+    checkpoint_available = os.path.isfile(IMAGE_MODEL_PATH)
+    if ML_MODE == "trained":
+        model_status = "checkpoint_available" if checkpoint_available else "checkpoint_missing"
+    else:
+        model_status = "demo_heuristic"
+    return {
+        "status": "ok",
+        "model_mode": ML_MODE,
+        "model_version": MODEL_VERSION,
+        "model_status": model_status,
+    }
