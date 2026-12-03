@@ -16,8 +16,8 @@ post_json() {
 read_otp() {
   local otp_type="$1"
   docker compose exec -T postgres psql -U postgres -d civic_platform \
-    -v email="$EMAIL" -v otp_type="$otp_type" -tA \
-    -c "SELECT otp_code FROM otp_verifications WHERE email = :'email' AND type = :'otp_type' AND used = FALSE ORDER BY created_at DESC LIMIT 1;" \
+    -tA \
+    -c "SELECT otp_code FROM otp_verifications WHERE email = '$EMAIL' AND type = '$otp_type' AND used = FALSE ORDER BY created_at DESC LIMIT 1;" \
     | tr -d '[:space:]'
 }
 
@@ -50,13 +50,13 @@ COMPLAINT_RESPONSE=$(curl --fail --silent --show-error -H "Authorization: Bearer
 COMPLAINT_ID="$(echo "$COMPLAINT_RESPONSE" | jq -er '.complaint.id')"
 
 echo "==> Workflow E: promote smoke user to admin, open dashboard and update complaint"
-docker compose exec -T postgres psql -U postgres -d civic_platform -v email="$EMAIL" -c "UPDATE users SET role='admin' WHERE email = :'email';" >/dev/null
+docker compose exec -T postgres psql -U postgres -d civic_platform -c "UPDATE users SET role='admin' WHERE email = '$EMAIL';" >/dev/null
 curl --fail --silent --show-error -H "Authorization: Bearer $TOKEN" "$API_URL/admin/dashboard" | jq -e 'type == "object"' >/dev/null
 STATUS_PAYLOAD=$(jq -n --arg remarks "Verified by automated MVP integration smoke test ${RUN_ID}" '{status:"verified",remarks:$remarks}')
 curl --fail --silent --show-error -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "$STATUS_PAYLOAD" "$API_URL/complaints/$COMPLAINT_ID/status" | jq -e '.complaint.status == "verified"' >/dev/null
 
 echo "==> Workflow E: restore citizen role and verify citizen-side complaint status"
-docker compose exec -T postgres psql -U postgres -d civic_platform -v email="$EMAIL" -c "UPDATE users SET role='citizen' WHERE email = :'email';" >/dev/null
+docker compose exec -T postgres psql -U postgres -d civic_platform -c "UPDATE users SET role='citizen' WHERE email = '$EMAIL';" >/dev/null
 curl --fail --silent --show-error -H "Authorization: Bearer $TOKEN" "$API_URL/complaints/$COMPLAINT_ID" | jq -e '.complaint.status == "verified"' >/dev/null
 
 echo "==> Workflow A: logout revokes the JWT"
