@@ -22,7 +22,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .services.authenticity import run_authenticity_checks
 from .services.classifier import classify_image
-from .services.duplicate import find_duplicate, store_hash
+from .services.duplicate import find_duplicate
 from .services.trust_score import compute_trust_score, build_rejection_reasons
 from .utils.image_utils import load_image
 
@@ -41,6 +41,7 @@ class AnalyzeResponse(BaseModel):
     rejection_reasons: list[str]
     breakdown: dict
     top3: list
+    phash: str
     inference_mode: str
     model_version: str
 
@@ -120,11 +121,6 @@ async def analyze(
 
     severity = _estimate_severity(classification["issue_type"], classification["confidence"])
 
-    # Only persist the new hash if the image wasn't rejected outright —
-    # avoids polluting the duplicate index with junk/invalid uploads.
-    if trust["status"] != "rejected":
-        await run_in_threadpool(store_hash, dup["phash"], complaint_temp_id, None)
-
     return AnalyzeResponse(
         status=trust["status"],
         issue_type=classification["issue_type"],
@@ -137,6 +133,7 @@ async def analyze(
         rejection_reasons=reasons,
         breakdown=trust["breakdown"],
         top3=classification["top3"],
+        phash=dup["phash"],
         inference_mode=classification["inference_mode"],
         model_version=classification["model_version"],
     )
