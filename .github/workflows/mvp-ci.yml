@@ -26,6 +26,9 @@ jobs:
         working-directory: backend
       - run: npm test
         working-directory: backend
+      - name: Load the complete backend route graph
+        run: node --check src/index.js && node -e "require('./src/routes'); console.log('Backend route graph loaded')"
+        working-directory: backend
 
   backend-production-dependencies:
     name: Backend production dependency install
