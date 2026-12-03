@@ -1,4 +1,5 @@
 const bcrypt = require('bcryptjs');
+const { randomInt } = require('crypto');
 const jwt    = require('jsonwebtoken');
 const { body, validationResult } = require('express-validator');
 const db = require('../db');
@@ -26,8 +27,7 @@ const signToken = (id) =>
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   });
 
-const generateOTP = () =>
-  Math.floor(100000 + Math.random() * 900000).toString();
+const generateOTP = () => randomInt(100000, 1000000).toString();
 
 const saveOTP = async (email, type) => {
   const otp_code   = generateOTP();
